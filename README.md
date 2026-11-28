@@ -107,6 +107,46 @@ You can also query it manually:
 curl http://localhost:8080/health
 ```
 
+## Smoke test
+
+`smoke/mirror-smoke.js` (Node standard library only, installed in the image as `mirror-smoke`) asks a
+running mirror what a browser would: `/health`, the index page, `/js/main.js` and `/css/main.css`, `/config/`,
+the socket.io polling handshake, and a 404 for a page that does not exist. It prints `PASS` or `FAIL` per
+check and exits 0 or 1. It only reads.
+
+```bash
+SMOKE_BASE_URL=https://tyler-north.com/mirror/dublin \
+SMOKE_EXPECT_BASEPATH=/mirror/dublin/ \
+SMOKE_EXPECT_MODULES=clock,weather,MMM-BartTimes \
+  node smoke/mirror-smoke.js
+```
+
+| Variable | Purpose |
+|---|---|
+| `SMOKE_BASE_URL` | The site root with no trailing slash. Required. |
+| `SMOKE_EXPECT_BASEPATH` | What `/config/` must report as `basePath`. The same value in the cluster and on the public url; it is the check that `basePath` in the ConfigMap matches the Ingress path. |
+| `SMOKE_EXPECT_MODULES` | Comma separated module names `/config/` must list. |
+| `SMOKE_TRIES`, `SMOKE_TIMEOUT` | Attempts per request (3) and seconds per attempt (15). |
+
+`/config/` is also checked for secrets: MagicMirror serves any `SECRET_*` environment variable as
+`**SECRET_NAME**` and puts the value back server side, so a bare `SECRET_NAME` there is a value about to be
+sent to every browser. It does **not** tell whether weather or the transit board has data: that comes from
+third-party APIs through the module node helpers over a websocket.
+
+It runs in two places, so a failure says which side of the ingress is broken:
+
+- **In the cluster**: a CronJob per site in
+  [`tnoff/docker-apps`](https://github.com/tnoff/docker-apps/tree/main/apps/mirror) runs it with this image
+  against the site's Service every 15 minutes, and once after each deploy. A pod cannot reach the public url
+  (ingress-nginx needs PROXY protocol and kube-proxy skips the load balancer), so this covers the mirror but
+  not DNS or the ingress.
+- **From GitHub**: `.github/workflows/smoke-public.yml` runs it every 15 minutes against each of
+  `https://tyler-north.com/mirror/{dublin,concord,sanjose}`. That walks the whole public path, including the
+  ingress rewrite that strips the `/mirror/<site>` prefix.
+
+Failures post to `#smoke-tests` in Discord. If the public probe fails and the in-cluster one passes, look in
+front of the mirror (the ingress rewrite, DNS, the load balancer).
+
 ## OpenTelemetry Configuration
 
 The container includes OpenTelemetry auto-instrumentation. Configure using standard OpenTelemetry environment variables:

@@ -64,6 +64,22 @@ them (`MMM_BARTTIMES_REF` tracks `main` of `tnoff/MMM-BartTimes`; the module
 is fetched as a tarball of that commit, not cloned). Don't replace the SHAs with branch names — `master` would
 re-pull on every cache miss and silently break reproducibility.
 
+### The smoke test is part of the image
+
+`smoke/mirror-smoke.js` is `COPY`'d to `/usr/local/bin/mirror-smoke` and the smoke CronJobs in `docker-apps`
+(`apps/mirror/<site>/smoke-cronjob.yaml`) run the image's own copy, so a pin bump for the image is a bump for
+its test and the post-deploy Job re-runs on every image bump. Consequences:
+
+- It must stay **Node standard library only**: it runs in the image (no `npm install` for it) and on a
+  GitHub runner (`smoke-public.yml`, no install step).
+- `smoke/*` is in the image-input filter in `ci.yml` and `release.yml` (keep the two identical): a script
+  change builds a new image and moves every site's pin.
+- It does not follow redirects, on purpose: a redirect from nginx names the public host, which a pod cannot
+  reach, so following one would turn a routing fault into a timeout.
+- The `SECRET_` check mirrors how MagicMirror redacts `/config/` (`**SECRET_NAME**`). If the redaction
+  convention changes upstream, that check has to change with it.
+- Tests: `node --test 'smoke/*.test.js'` (a fake MagicMirror on localhost, one failure mode per test).
+
 ## File permissions on mounted volumes
 
 Mounts at `/opt/mirror/env/` must be readable by UID 1000. On the host:

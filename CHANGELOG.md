@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.57] - 2026-11-28
+
+### Changed
+
+- Add a smoke test (`smoke/mirror-smoke.js`, baked into the image as `mirror-smoke`) and a public probe workflow (`smoke-public.yml`) that runs it against each mirror on tyler-north.com every 15 minutes. The in-cluster CronJobs in docker-apps run the same script against each site's Service. Failures go to #smoke-tests.
+
 ## [0.2.56] - 2026-11-25
 
 ### Changed

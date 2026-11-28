@@ -77,6 +77,11 @@ RUN npm install
 # Create env directory for mounted config (will be a mount point)
 RUN mkdir -p /opt/mirror/env
 
+# The smoke test, run from the smoke CronJobs in tnoff/docker-apps (apps/mirror/<site>/smoke-cronjob.yaml)
+# and from .github/workflows/smoke-public.yml. Node standard library only, so it needs no install step;
+# a change to it is a change to the image, so the production pin moves and the post-deploy run uses it.
+COPY --chmod=0755 smoke/mirror-smoke.js /usr/local/bin/mirror-smoke
+
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
   CMD node -e "require('http').get('http://localhost:8080/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
 

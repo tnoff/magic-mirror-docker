@@ -80,7 +80,7 @@ jobs:
           while IFS= read -r f; do
             [ -n "$f" ] || continue
             case "$f" in
-              Dockerfile|files/*) MATCH=true; break ;;
+              Dockerfile|files/*|smoke/*) MATCH=true; break ;;
             esac
           done <<< "${FILES}"
           echo "changed files:"

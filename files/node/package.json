@@ -9,6 +9,6 @@
   },
   "dependencies": {
     "@opentelemetry/auto-instrumentations-node": "^0.83.0",
-    "@opentelemetry/sdk-node": "^0.301.0"
+    "@opentelemetry/sdk-node": "^0.302.0"
   }
 }

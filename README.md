@@ -142,7 +142,7 @@ It runs in two places, so a failure says which side of the ingress is broken:
   not DNS or the ingress.
 - **From GitHub**: `.github/workflows/smoke-public.yml` runs it every 15 minutes against each of
   `https://tyler-north.com/mirror/{dublin,concord,sanjose}`. That walks the whole public path, including the
-  ingress rewrite that strips the `/mirror/<site>` prefix.
+  ingress rewrite that strips the `/mirror/<site>` prefix. It is started by a `workflow_dispatch` from the `smoke-public-dispatch` CronJob in the cluster (docker-apps `monitoring/public-probe-dispatcher`), because GitHub runs `schedule:` triggers only a few times a day (tnoff/docker-apps#1773); the workflow's own `schedule:` is a backup. If the dispatcher stops, `Public Probe Dispatch Stale` fires in `#smoke-tests`.
 
 Failures post to `#smoke-tests` in Discord. If the public probe fails and the in-cluster one passes, look in
 front of the mirror (the ingress rewrite, DNS, the load balancer).

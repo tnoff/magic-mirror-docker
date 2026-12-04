@@ -51,7 +51,7 @@ CI is GitHub Actions. `.github/workflows/` calls reusable workflows from
 | `ci.yml` | `bump-version.yml` | Bump `VERSION` and write a changelog fragment on `renovate/dev-*` PRs |
 | `ci.yml` | `check-workflow-contracts.yml` | Catch a `uses:` whose inputs/secrets no longer match the pinned callee |
 | `ci.yml` | (inline) | `node --test 'smoke/*.test.js'`: the smoke test's own tests |
-| `smoke-public.yml` | `discord-notify.yml` | Every 15 minutes, run the smoke test against each public mirror url; failures go to `#smoke-tests` |
+| `smoke-public.yml` | `discord-notify.yml` | Every 15 minutes (dispatched from the cluster; its `schedule:` is a backup), run the smoke test against each public mirror url; failures go to `#smoke-tests` |
 | `release.yml` | `assemble-changelog.yml` | Fold `changelog.d/*.md` into `CHANGELOG.md` on `main` |
 | `release.yml` | `tag.yml` | Read `VERSION`, push the matching git tag |
 | `release.yml` | `docker-push-oidc.yml` | Build + push the image with `:<short-sha>` and `:latest` tags to OCIR, logging in with a short-lived token from the job's GitHub OIDC identity (no stored OCIR credential) |

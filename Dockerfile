@@ -22,7 +22,7 @@ ARG MAGICMIRROR_REF=f138f5b690ceab6450f55c852ac81d268363f563
 # renovate: datasource=git-refs depName=MMM-BartTimes packageName=https://github.com/tnoff/MMM-BartTimes currentValue=main
 ARG MMM_BARTTIMES_REF=c40b5b085ab8bd9cce380d4088b7bd5c7c715946
 # renovate: datasource=git-refs depName=MMM-Wallpaper packageName=https://github.com/kolbyjack/MMM-Wallpaper currentValue=master
-ARG MMM_WALLPAPER_REF=be2960fae0d7390349423449ab7017d04edf505a
+ARG MMM_WALLPAPER_REF=1b8c182e7216db8f68371f1e931648277f0aa6a8
 
 # Setup mirror
 RUN mkdir -p /opt/mirror/MagicMirror

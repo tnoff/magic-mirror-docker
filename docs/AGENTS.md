@@ -72,8 +72,9 @@ its test and the post-deploy Job re-runs on every image bump. Consequences:
 
 - It must stay **Node standard library only**: it runs in the image (no `npm install` for it) and on a
   GitHub runner (`smoke-public.yml`, no install step).
-- `smoke/*` is in the image-input filter in `ci.yml` and `release.yml` (keep the two identical): a script
-  change builds a new image and moves every site's pin.
+- `smoke/*` is in the image-input filter in `ci.yml` and `cd.yml` (keep the two identical): a script change is
+  checked as an image build on the PR, and ships a new image, moving every site's pin, when it merges with a
+  `VERSION` bump.
 - It does not follow redirects, on purpose: a redirect from nginx names the public host, which a pod cannot
   reach, so following one would turn a routing fault into a timeout.
 - The `SECRET_` check mirrors how MagicMirror redacts `/config/` (`**SECRET_NAME**`). If the redaction

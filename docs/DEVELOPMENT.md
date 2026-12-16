@@ -41,27 +41,41 @@ Then `curl http://localhost:8080/health` should return
 
 ## CI/CD
 
-CI is GitHub Actions. `.github/workflows/` calls reusable workflows from
-`tnoff/github-workflows`, SHA-pinned and kept current by Renovate:
+CI is GitHub Actions. Three files in `.github/workflows/` carry the pipeline, plus the public smoke probe and the
+fleet failure notifier. Shared logic comes from `tnoff/github-workflows`, SHA-pinned and kept current by Renovate.
 
-| Caller | Reusable workflow | Purpose |
-|---|---|---|
-| `ci.yml` | `trufflehog.yml` | Secret scan on PRs |
-| `ci.yml` | `docker-build-check.yml` | PR-time "does the Dockerfile build" check, plus the image secret scan — one job |
-| `ci.yml` | `bump-version.yml` | Bump `VERSION` and write a changelog fragment on `renovate/dev-*` PRs |
-| `ci.yml` | `check-workflow-contracts.yml` | Catch a `uses:` whose inputs/secrets no longer match the pinned callee |
-| `ci.yml` | (inline) | `node --test 'smoke/*.test.js'`: the smoke test's own tests |
-| `smoke-public.yml` | `discord-notify.yml` | Every 15 minutes (dispatched from the cluster; its `schedule:` is a backup), run the smoke test against each public mirror url; failures go to `#smoke-tests` |
-| `release.yml` | `assemble-changelog.yml` | Fold `changelog.d/*.md` into `CHANGELOG.md` on `main` |
-| `release.yml` | `tag.yml` | Read `VERSION`, push the matching git tag |
-| `release.yml` | `docker-push-oidc.yml` | Build + push the image with `:<short-sha>` and `:latest` tags to OCIR, logging in with a short-lived token from the job's GitHub OIDC identity (no stored OCIR credential) |
-| `release.yml` | `trigger-bump-dispatch.yml` | `repository_dispatch` (`bump_source: magic-mirror`) to `docker-apps`, whose `bump-image-pin.yml` opens the PR that bumps the pin at every `apps/mirror/<site>` |
-| `scheduled.yml` | `renovate.yml`, `branch-cleanup.yml` | Weekly dependency updates and stale-branch pruning |
+**`ci.yml`** runs on pull requests. `CI result` is the one context the branch ruleset requires.
 
-`techdocs-publish.yml` publishes this site to Backstage TechDocs when
-`docs/**`, `mkdocs.yml` or `catalog-info.yaml` change.
+| Job | What it does |
+|---|---|
+| `Detect what changed` | Decides which of the others a PR needs, from the files it changes |
+| `Secrets, smoke tests and workflow contracts` | Secret scan (always), `node --test 'smoke/*.test.js'` (when `smoke/` or `.github/` changed), the workflow contracts check (when `.github/` changed) |
+| `Build and scan image` | `docker-build-check.yml`: builds the Dockerfile and scans the image. Only when the Dockerfile, `files/` or `smoke/` changed. Pushes nothing |
+| `Bump version` | On `renovate/dev-*` PRs: bumps `VERSION` and writes a changelog fragment |
 
-`VERSION` is the single source of truth — bump it and CI tags + pushes
+**`cd.yml`** runs on every push to `main`, and one run does what that push needs:
+
+* `Release` mirrors the repo to its GitLab copy on every push. When `VERSION` changed it also folds the changelog
+  fragments, tags the commit and creates the GitHub release, all in the one run.
+* `Push image` and `Trigger docker-apps bump` run only when `VERSION` changed **and** the Dockerfile, `files/` or
+  `smoke/` changed: they build and push the image (`:<short-sha>` and `:latest`, to OCIR, logging in with a
+  short-lived token from the job's GitHub OIDC identity), then send `repository_dispatch` (`bump_source:
+  magic-mirror`) to `docker-apps`, whose `bump-image-pin.yml` opens the PR that bumps the pin at every
+  `apps/mirror/<site>`. So an image change that does not bump `VERSION` ships nothing until the next bump.
+* `Publish TechDocs` publishes this site to Backstage when `docs/`, `mkdocs.yml`, `catalog-info.yaml` or the root
+  README changed.
+
+**`scheduled.yml`** runs weekly, and by hand from the Actions tab: Renovate and stale-branch pruning. A manual run
+does Renovate only, unless you tick branch cleanup.
+
+**`smoke-public.yml`** runs the smoke test every 15 minutes against each public mirror url (dispatched from the
+cluster; its `schedule:` is a backup). Failures go to `#smoke-tests`. It is deliberately its own file.
+
+Renovate's code updates (the pinned MagicMirror and module refs, the base image, npm packages) go on `renovate/dev-`
+branches, which bump `VERSION`. Everything that is not code (action and workflow pins) is one grouped PR with no
+bump, so it never releases.
+
+`VERSION` is the single source of truth: bump it and add a changelog fragment, and CI tags the commit and pushes
 the new image. Don't tag manually.
 
 ## Updating MagicMirror or modules

@@ -22,10 +22,19 @@
   ],
   "packageRules": [
     {
+      "description": "Code updates (they bump VERSION and release) go on the dev- prefix. custom.regex is scoped to the Dockerfile: the shared preset's workflow-pin manager is also custom.regex, and without the file match it dragged the whole ci tooling group onto dev-, so a CI-only update bumped VERSION.",
       "matchManagers": [
         "npm",
-        "dockerfile",
+        "dockerfile"
+      ],
+      "additionalBranchPrefix": "dev-"
+    },
+    {
+      "matchManagers": [
         "custom.regex"
+      ],
+      "matchFileNames": [
+        "Dockerfile"
       ],
       "additionalBranchPrefix": "dev-"
     },

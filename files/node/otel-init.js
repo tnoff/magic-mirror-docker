@@ -1,9 +1,13 @@
 'use strict';
 
 const { NodeSDK } = require("@opentelemetry/sdk-node");
+// Not a direct dependency, like the exporter and semantic-conventions below: sdk-node pulls in exactly the
+// version it was built against, and hoisting puts it where this file can require it.
+const { BatchSpanProcessor } = require("@opentelemetry/sdk-trace");
 const { getNodeAutoInstrumentations } = require("@opentelemetry/auto-instrumentations-node");
 const { OTLPTraceExporter } = require("@opentelemetry/exporter-trace-otlp-http");
 const { SemanticResourceAttributes } = require("@opentelemetry/semantic-conventions");
+const { SpanSanitizer } = require("./span-sanitizer.js");
 
 // Parse custom resource attributes from environment variable
 function parseResourceAttributes(attrString) {
@@ -34,7 +38,8 @@ const sdk = new NodeSDK({
     [SemanticResourceAttributes.SERVICE_NAME]: process.env.OTEL_SERVICE_NAME || 'unknown_service',
     ...customAttributes,
   },
-  traceExporter: new OTLPTraceExporter(),
+  // The sanitizer is listed first so it has rewritten a span before the batch processor ever sees it.
+  spanProcessors: [new SpanSanitizer(), new BatchSpanProcessor({ exporter: new OTLPTraceExporter() })],
   instrumentations: [getNodeAutoInstrumentations({
     // MagicMirror's server is Express 5, which routes through the standalone
     // `router` package (2.2.0). The auto-instrumentation set ships an
@@ -50,6 +55,14 @@ const sdk = new NodeSDK({
     // a bare `GET`, which is the same unrouted-span problem that made
     // eastbay-website's span_names unbounded.
     '@opentelemetry/instrumentation-router': { enabled: false },
+
+    // Noise, none of it a request anyone looks at. socket.io is the server pushing module updates to the
+    // browser: a PRODUCER span named `send /MMM-BartTimes` every ~30s per module, with no outcome worth
+    // counting. dns and net add a `dns.lookup`, `tcp.connect` and `tls.connect` span under every outgoing
+    // call; the HTTP client span already carries the duration and the status.
+    '@opentelemetry/instrumentation-socket.io': { enabled: false },
+    '@opentelemetry/instrumentation-dns': { enabled: false },
+    '@opentelemetry/instrumentation-net': { enabled: false },
 
     // Skipping a request here suppresses its whole subtree, not just the
     // server span: instrumentation-express only creates middleware spans

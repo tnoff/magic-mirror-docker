@@ -31,6 +31,7 @@ RUN tar -xzf /tmp/magicmirror.tgz -C /opt/mirror/MagicMirror --strip-components=
  && rm /tmp/magicmirror.tgz
 RUN chown -R node:node /opt/mirror
 COPY files/node/otel-init.js /opt/mirror/MagicMirror/
+COPY files/node/span-sanitizer.js /opt/mirror/MagicMirror/
 COPY files/startup.sh /opt/mirror
 RUN chmod +x /opt/mirror/startup.sh
 

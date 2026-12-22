@@ -21,7 +21,7 @@ jobs:
   # Decides which checks a PR needs, from the files it changes. One output per group, because the groups differ:
   # the smoke test's own tests do not care about the Dockerfile, the image build does not care about the docs.
   #
-  #   smoke      smoke/, .github/
+  #   smoke      smoke/, files/node/, .github/
   #   image      Dockerfile, files/, smoke/ (smoke/mirror-smoke.js is COPY'd into the image as
   #              /usr/local/bin/mirror-smoke; cd.yml carries the identical image filter)
   #   workflows  .github/
@@ -71,7 +71,7 @@ jobs:
             echo "${name}: ${value}"
             echo "${name}=${value}" >> "$GITHUB_OUTPUT"
           }
-          flag smoke '^(smoke/|\.github/)'
+          flag smoke '^(smoke/|files/node/|\.github/)'
           flag image '^(Dockerfile$|files/|smoke/)'
           flag workflows '^\.github/'
 
@@ -105,7 +105,7 @@ jobs:
       # regex lookbehind, both in every supported Node).
       - name: Smoke test unit tests
         if: needs.changes.outputs.smoke == 'true'
-        run: node --test 'smoke/*.test.js'
+        run: node --test 'smoke/*.test.js' 'files/node/*.test.js'
 
   # Builds the Dockerfile and scans the result (docker-build-check does both in one job; it needs a Docker daemon, so
   # it stays a reusable-workflow call). Pushing happens in cd.yml, on a merge that bumps VERSION.

@@ -48,6 +48,22 @@ fails loudly — `sed` exits 0 even when no replacement happens, so check
 the diff if `--require ./otel-init.js` doesn't appear in the final
 image.
 
+### Span sanitizer (`files/node/span-sanitizer.js`)
+
+A span processor, listed ahead of the batch exporter in `otel-init.js`, that rewrites spans as they start:
+
+- **Query strings are stripped** from `url.full`, `http.url`, `http.target` and `url.query` (`?redacted`, path kept).
+  The weather module calls OpenWeatherMap with `APPID=<key>` in the query, and the HTTP instrumentation records the
+  whole URL; before this the key was stored in Tempo and the trace archive. The collector in `tnoff/docker-apps`
+  strips the same attributes for every service, as a second line, so keep both.
+- **A bare client span name (`GET`) becomes `GET <host>`**, from `server.address`. Bounded by the hosts the mirror
+  talks to, never by a path. Spans a module names itself (`bart.alerts`) are left alone, and server spans are
+  never renamed.
+
+`otel-init.js` also turns off the socket.io, dns and net instrumentations: socket.io is the server pushing module
+updates to the browser (a PRODUCER `send /<module>` span every ~30s), dns and net add `dns.lookup`, `tcp.connect`
+and `tls.connect` under every outgoing call. Tests: `node --test 'files/node/*.test.js'` (plain Node, no install).
+
 ### `envsubst` runs at container start, not build
 
 `config.js` is processed by `envsubst` from `gettext` every time the

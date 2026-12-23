@@ -95,6 +95,8 @@ its test and the post-deploy Job re-runs on every image bump. Consequences:
   reach, so following one would turn a routing fault into a timeout.
 - The `SECRET_` check mirrors how MagicMirror redacts `/config/` (`**SECRET_NAME**`). If the redaction
   convention changes upstream, that check has to change with it.
+- Every request carries the user agent `tnoff-smoke/mirror`; the collector tags those server spans `traffic=smoke` (a span
+  attribute in Tempo, not a metric label), so probes can be told apart from the screens. Keep that user agent.
 - Tests: `node --test 'smoke/*.test.js'` (a fake MagicMirror on localhost, one failure mode per test).
 
 ## Observability

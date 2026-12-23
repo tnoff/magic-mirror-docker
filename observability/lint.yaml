@@ -1,0 +1,13 @@
+# Read by observability-lint (tnoff/observability-lint). The collector in tnoff/docker-apps turns spans into
+# traces_span_metrics_* series; this repo declares that so the lint checks the rules and panels here against it.
+# http_status_code is one of the collector's configured span-metrics dimensions; mirror_site is the resource
+# attribute mirror.site, which the collector keys its series on so each copy (concord, dublin, sanjose) has its own.
+span_metrics:
+  enabled: true
+  extra_labels: [http_status_code, mirror_site]
+# The Edge row reads what ingress-nginx saw for the three mirrors. Those spans belong to the ingress, so no manifest
+# here declares them: the collector (tnoff/docker-apps monitoring/collector/config.yaml) names each ingress server
+# span `ingress <app>` from the request's host and path. The dashboard reads them with a regex on the site selector;
+# the names are listed so the lint can check the pattern against them.
+external_spans:
+  ingress-nginx: ["ingress mirror-concord", "ingress mirror-dublin", "ingress mirror-sanjose"]

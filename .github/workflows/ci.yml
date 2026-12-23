@@ -24,6 +24,7 @@ jobs:
   #   smoke      smoke/, files/node/, .github/
   #   image      Dockerfile, files/, smoke/ (smoke/mirror-smoke.js is COPY'd into the image as
   #              /usr/local/bin/mirror-smoke; cd.yml carries the identical image filter)
+  #   observability  observability/, telemetry.yaml, .github/
   #   workflows  .github/
   #
   # This is an ALLOW-list: a path not named here runs nothing. So a new top-level directory that goes into the
@@ -44,6 +45,7 @@ jobs:
     outputs:
       smoke: ${{ steps.filter.outputs.smoke }}
       image: ${{ steps.filter.outputs.image }}
+      observability: ${{ steps.filter.outputs.observability }}
       workflows: ${{ steps.filter.outputs.workflows }}
     steps:
       - name: Checkout
@@ -74,6 +76,7 @@ jobs:
           }
           flag smoke '^(smoke/|files/node/|\.github/)'
           flag image '^(Dockerfile$|files/|smoke/)'
+          flag observability '^(observability/|telemetry\.yaml$|\.github/)'
           flag workflows '^\.github/'
 
   # Secret scan, the smoke test's own tests and workflow contracts in one job (composite actions, so one runner and
@@ -107,6 +110,33 @@ jobs:
       - name: Smoke test unit tests
         if: needs.changes.outputs.smoke == 'true'
         run: node --test 'smoke/*.test.js' 'files/node/*.test.js'
+
+  # The dashboard and alert rules in observability/ (applied to Grafana by Flux and the Grafana Operator, see
+  # tnoff/docker-apps#2341). observability-lint checks every query against telemetry.yaml and the collector's span
+  # metrics declared in observability/lint.yaml; the kustomize build proves what Flux will apply still renders.
+  # It is not on PyPI, so it installs from its release tag; bump the tag here when a new release is wanted.
+  observability:
+    name: Observability
+    needs: changes
+    if: needs.changes.outputs.observability == 'true'
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Install observability-lint
+        run: pip install "git+https://github.com/tnoff/observability-lint@v0.11.0"
+
+      - name: Lint
+        run: observability-lint check .
+
+      - name: Render what Flux applies
+        run: kubectl kustomize observability > /dev/null
 
   # Builds the Dockerfile and scans the result (docker-build-check does both in one job; it needs a Docker daemon, so
   # it stays a reusable-workflow call). Pushing happens in cd.yml, on a merge that bumps VERSION.
@@ -143,7 +173,7 @@ jobs:
     # This job always runs and its name never changes, so the ruleset requires exactly one context and the
     # jobs underneath stay free to change.
     if: always()
-    needs: [changes, checks, build]
+    needs: [changes, checks, observability, build]
     # 1 vCPU runner, listed at about a third of the per-minute rate: this job only reads a git diff or aggregates results (docker-apps#1872).
     runs-on: ubuntu-slim
     steps:
@@ -151,6 +181,7 @@ jobs:
         run: |
           echo "changes:    ${{ needs.changes.result }}"
           echo "checks:     ${{ needs.checks.result }}"
+          echo "observability: ${{ needs.observability.result }}"
           echo "build:      ${{ needs.build.result }}"
 
       - name: Fail if any job failed
@@ -158,6 +189,7 @@ jobs:
         if: >-
           needs.changes.result == 'failure' || needs.changes.result == 'cancelled' ||
           needs.checks.result == 'failure' || needs.checks.result == 'cancelled' ||
+          needs.observability.result == 'failure' || needs.observability.result == 'cancelled' ||
           needs.build.result == 'failure' || needs.build.result == 'cancelled'
         run: |
           echo "::error::One or more CI jobs did not pass."

@@ -1,0 +1,11 @@
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata:
+  name: magic-mirror
+spec:
+  # Set explicitly: an empty uid lets the operator adopt an existing folder with the same name.
+  uid: magic-mirror
+  title: Magic Mirror
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana

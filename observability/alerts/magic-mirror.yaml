@@ -1,0 +1,301 @@
+# The span alerts of the magic mirrors (tyler-north.com/mirror/concord, /dublin and /sanjose): one image, three
+# Deployments, so one service (magic-mirror) with a mirror_site label (the collector keeps each copy's series apart
+# since tnoff/docker-apps#2543). There were none for them besides the cluster-wide trace error-rate rules and the
+# smoke-test stale alerts, which stay in tnoff/docker-apps (they read kube-state metrics, not the app's own spans).
+#
+# magic-mirror-web-span-success fires when under 99% of the mirrors' spans ended without error over 30 minutes
+# (all three copies together: a failing mirror shows in the Error Spans panel by site). A 5xx or a failed call to
+# OpenWeatherMap or BART is an error; a 404 is a browser asking for a missing file and counts as a success.
+#
+# magic-mirror-web-span-latency fires when the p95 duration of the mirrors' requests is over 1s for 30 minutes. It is
+# about 130ms in practice (0.09% of requests over 1s, none over 5s), and it stays quiet under 10 requests in the window.
+#
+# magic-mirror-<site>-spans-absent fires when one copy has emitted no span for 30 minutes. One rule per site on
+# purpose: with the three together the two healthy copies would hide a dead third. Each mirror emitted at least once
+# every 10 minutes over the last day, and the span metrics expire 30 minutes after the last span, so this fires 30 to
+# 60 minutes after a mirror stops. The success rule cannot see that case.
+#
+# The uids are new on purpose (<repo>-<name>).
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: magic-mirror
+spec:
+  name: magic-mirror
+  folderRef: magic-mirror
+  interval: 1m
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  rules:
+    - uid: magic-mirror-web-span-success
+      title: Magic Mirror Span Success Rate Low
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      annotations:
+        summary: Magic Mirror spans are failing
+        description: 'Fewer than 99% of Magic Mirror''s spans ended without error over the last 30m. Check the Error Spans and Warnings and errors
+          panels on its dashboard, or in Tempo: {resource.service.name="magic-mirror" && status=error}. A service that stopped running is its stale
+          or spans-absent alert''s job.'
+      data:
+      - refId: A
+        datasourceUid: mimir
+        relativeTimeRange:
+          from: 1800
+          to: 0
+        model:
+          refId: A
+          datasource:
+            type: prometheus
+            uid: mimir
+          editorMode: code
+          instant: true
+          range: false
+          expr: sum(increase(traces_span_metrics_calls{service_name="magic-mirror", status_code!="STATUS_CODE_ERROR"}[30m])) / sum(increase(traces_span_metrics_calls{service_name="magic-mirror"}[30m]))
+      - refId: C
+        datasourceUid: __expr__
+        relativeTimeRange:
+          from: 0
+          to: 0
+        model:
+          refId: C
+          type: threshold
+          expression: A
+          datasource:
+            type: __expr__
+            uid: __expr__
+          conditions:
+          - evaluator:
+              type: lt
+              params:
+              - 0.99
+            operator:
+              type: and
+            query:
+              params:
+              - C
+            reducer:
+              type: last
+              params: []
+            type: query
+    - uid: magic-mirror-web-span-latency
+      title: Magic Mirror Latency High
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      annotations:
+        summary: Magic Mirror is slow
+        description: 'The p95 duration of Magic Mirror''s requests (SERVER spans) was over 1s for the last 30m (the collector''s duration buckets
+          stop at 15s, so this is the slowest it can read). Check the duration panels on its dashboard, then slow spans in Tempo: {resource.service.name="magic-mirror"
+          && duration > 1s}. It stays quiet under 10 calls in the window.'
+      data:
+      - refId: A
+        datasourceUid: mimir
+        relativeTimeRange:
+          from: 1800
+          to: 0
+        model:
+          refId: A
+          datasource:
+            type: prometheus
+            uid: mimir
+          editorMode: code
+          instant: true
+          range: false
+          expr: histogram_quantile(0.95, sum by (le) (increase(traces_span_metrics_duration_bucket{service_name="magic-mirror", span_kind="SPAN_KIND_SERVER"}[30m])))
+            and (sum(increase(traces_span_metrics_duration_count{service_name="magic-mirror", span_kind="SPAN_KIND_SERVER"}[30m])) >= 10)
+      - refId: C
+        datasourceUid: __expr__
+        relativeTimeRange:
+          from: 0
+          to: 0
+        model:
+          refId: C
+          type: threshold
+          expression: A
+          datasource:
+            type: __expr__
+            uid: __expr__
+          conditions:
+          - evaluator:
+              type: gt
+              params:
+              - 1000
+            operator:
+              type: and
+            query:
+              params:
+              - C
+            reducer:
+              type: last
+              params: []
+            type: query
+    - uid: magic-mirror-concord-spans-absent
+      title: Magic Mirror Concord Spans Missing
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      annotations:
+        summary: Magic Mirror Concord has emitted no spans
+        description: 'No span from the magic-mirror concord copy reached the span metrics in the last 30m; it runs continuously. Either it is not
+          running, or it runs and its telemetry is not arriving: check the pod''s logs, the collector and its dashboard. The span-success rule cannot
+          see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.'
+      data:
+      - refId: A
+        datasourceUid: mimir
+        relativeTimeRange:
+          from: 600
+          to: 0
+        model:
+          refId: A
+          datasource:
+            type: prometheus
+            uid: mimir
+          editorMode: code
+          instant: true
+          range: false
+          expr: absent_over_time(traces_span_metrics_calls{service_name="magic-mirror", mirror_site="concord"}[30m])
+      - refId: C
+        datasourceUid: __expr__
+        relativeTimeRange:
+          from: 0
+          to: 0
+        model:
+          refId: C
+          type: threshold
+          expression: A
+          datasource:
+            type: __expr__
+            uid: __expr__
+          conditions:
+          - evaluator:
+              type: gt
+              params:
+              - 0
+            operator:
+              type: and
+            query:
+              params:
+              - C
+            reducer:
+              type: last
+              params: []
+            type: query
+    - uid: magic-mirror-dublin-spans-absent
+      title: Magic Mirror Dublin Spans Missing
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      annotations:
+        summary: Magic Mirror Dublin has emitted no spans
+        description: 'No span from the magic-mirror dublin copy reached the span metrics in the last 30m; it runs continuously. Either it is not running,
+          or it runs and its telemetry is not arriving: check the pod''s logs, the collector and its dashboard. The span-success rule cannot see this,
+          because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.'
+      data:
+      - refId: A
+        datasourceUid: mimir
+        relativeTimeRange:
+          from: 600
+          to: 0
+        model:
+          refId: A
+          datasource:
+            type: prometheus
+            uid: mimir
+          editorMode: code
+          instant: true
+          range: false
+          expr: absent_over_time(traces_span_metrics_calls{service_name="magic-mirror", mirror_site="dublin"}[30m])
+      - refId: C
+        datasourceUid: __expr__
+        relativeTimeRange:
+          from: 0
+          to: 0
+        model:
+          refId: C
+          type: threshold
+          expression: A
+          datasource:
+            type: __expr__
+            uid: __expr__
+          conditions:
+          - evaluator:
+              type: gt
+              params:
+              - 0
+            operator:
+              type: and
+            query:
+              params:
+              - C
+            reducer:
+              type: last
+              params: []
+            type: query
+    - uid: magic-mirror-sanjose-spans-absent
+      title: Magic Mirror Sanjose Spans Missing
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      annotations:
+        summary: Magic Mirror Sanjose has emitted no spans
+        description: 'No span from the magic-mirror sanjose copy reached the span metrics in the last 30m; it runs continuously. Either it is not
+          running, or it runs and its telemetry is not arriving: check the pod''s logs, the collector and its dashboard. The span-success rule cannot
+          see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.'
+      data:
+      - refId: A
+        datasourceUid: mimir
+        relativeTimeRange:
+          from: 600
+          to: 0
+        model:
+          refId: A
+          datasource:
+            type: prometheus
+            uid: mimir
+          editorMode: code
+          instant: true
+          range: false
+          expr: absent_over_time(traces_span_metrics_calls{service_name="magic-mirror", mirror_site="sanjose"}[30m])
+      - refId: C
+        datasourceUid: __expr__
+        relativeTimeRange:
+          from: 0
+          to: 0
+        model:
+          refId: C
+          type: threshold
+          expression: A
+          datasource:
+            type: __expr__
+            uid: __expr__
+          conditions:
+          - evaluator:
+              type: gt
+              params:
+              - 0
+            operator:
+              type: and
+            query:
+              params:
+              - C
+            reducer:
+              type: last
+              params: []
+            type: query

@@ -97,6 +97,29 @@ its test and the post-deploy Job re-runs on every image bump. Consequences:
   convention changes upstream, that check has to change with it.
 - Tests: `node --test 'smoke/*.test.js'` (a fake MagicMirror on localhost, one failure mode per test).
 
+## Observability
+
+`telemetry.yaml` declares what the image emits, written by hand (MagicMirror is Node, so the otel-contract pytest
+plugin has nothing to run): the Express SERVER spans, the CLIENT spans for OpenWeatherMap, Bing and BART, and the
+socket.io PRODUCER spans. Update it with any change to a span, and when the sanitizer or `otel-init.js` change what is
+emitted.
+
+`observability/` is what Flux applies to Grafana (a folder, one dashboard and five alert rules). **One image runs as
+three Deployments** (concord, dublin, sanjose), so they are one service, `magic-mirror`, told apart by the resource
+attribute `mirror.site` (`OTEL_RESOURCE_ATTRIBUTES` in each Deployment), which the collector keeps as the span-metrics
+label `mirror_site` and keys its series on (`tnoff/docker-apps#2543`; without it the three copies' series merge into
+one group labelled with whichever pod reported first). The dashboard has a `site` selector for that label, and each
+mirror has its own spans-absent rule, because the other two would hide a dead third. A new copy needs its own rule and
+an `ingress mirror-<name>` entry under `external_spans` in `observability/lint.yaml` (the collector names the edge span
+from the path, in `monitoring/collector/config.yaml` of `tnoff/docker-apps`).
+
+The dashboard and the rules were printed by `observability-lint generate-dashboard --kind web` and `generate-rules` and
+are edited like any file: nothing regenerates them. The site selector and the per-site rules are hand edits on top of
+the generator's output (it has no per-label option), and the dashboard has no logs panel because nothing ships the
+mirrors' stdout to Loki. CI runs `observability-lint check .` against `telemetry.yaml` and a `kubectl kustomize` render
+when `observability/` or `telemetry.yaml` changes. This is not part of the image, so such a PR has no VERSION bump and
+no changelog fragment.
+
 ## File permissions on mounted volumes
 
 Mounts at `/opt/mirror/env/` must be readable by UID 1000. On the host:

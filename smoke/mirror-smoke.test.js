@@ -27,6 +27,7 @@ function fakeMirror(overrides = {}) {
     ...overrides.routes,
   };
   const server = http.createServer((req, res) => {
+    if (overrides.onRequest) overrides.onRequest(req);
     const handler = routes[req.url];
     const [status, type, body] = handler ? handler() : [404, 'text/html', 'Cannot GET'];
     res.writeHead(status, { 'content-type': type });
@@ -134,4 +135,11 @@ test('a 503 is retried and the next answer counts', async () => {
     routes: { '/health': () => (n++ === 0 ? [503, 'text/plain', 'x'] : [200, 'application/json', '{"status":"ok"}']) },
   }), { SMOKE_TRIES: '2' });
   assert.strictEqual(code, 0);
+});
+
+test('every request says it is a smoke test', async () => {
+  const agents = new Set();
+  const { code } = await smoke(await fakeMirror({ onRequest: (req) => agents.add(req.headers['user-agent']) }));
+  assert.strictEqual(code, 0);
+  assert.deepStrictEqual([...agents], ['tnoff-smoke/mirror']);
 });

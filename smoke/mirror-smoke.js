@@ -27,12 +27,20 @@
 // status, even a 404, is an answer.
 const RETRY_STATUS = new Set([502, 503, 504]);
 
+// Sent on every request: the collector tags spans from `tnoff-smoke/*` as traffic=smoke, which is how the
+// probes are told apart from the screens and visitors in Tempo (node's default agent is just `node`).
+const USER_AGENT = 'tnoff-smoke/mirror';
+
 async function fetchOnce(url, timeoutMs) {
   // redirect: 'manual' on purpose. A redirect from nginx names the public host, which a pod cannot
   // reach (ingress-nginx needs PROXY protocol and kube-proxy skips the load balancer), so following it
   // would turn a routing fault into a timeout. The paths used here never redirect; if one does, that is
   // the finding.
-  const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
+  const res = await fetch(url, {
+    redirect: 'manual',
+    headers: { 'user-agent': USER_AGENT },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
   const body = Buffer.from(await res.arrayBuffer());
   return { status: res.status, headers: res.headers, body };
 }

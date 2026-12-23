@@ -8,7 +8,8 @@
 # OpenWeatherMap or BART is an error; a 404 is a browser asking for a missing file and counts as a success.
 #
 # magic-mirror-web-span-latency fires when the p95 duration of the mirrors' requests is over 1s for 30 minutes. It is
-# about 130ms in practice (0.09% of requests over 1s, none over 5s), and it stays quiet under 10 requests in the window.
+# about 130ms in practice (0.09% of requests over 1s, none over 5s), and it stays quiet under 10 requests in the window,
+# and unless at least 5 of them were over 1s, so a few slow requests after a deploy do not decide p95.
 #
 # magic-mirror-<site>-spans-absent fires when one copy has emitted no span for 30 minutes. One rule per site on
 # purpose: with the three together the two healthy copies would hide a dead third. Each mirror emitted at least once
@@ -94,7 +95,7 @@ spec:
         summary: Magic Mirror is slow
         description: 'The p95 duration of Magic Mirror''s requests (SERVER spans) was over 1s for the last 30m (the collector''s duration buckets
           stop at 15s, so this is the slowest it can read). Check the duration panels on its dashboard, then slow spans in Tempo: {resource.service.name="magic-mirror"
-          && duration > 1s}. It stays quiet under 10 calls in the window.'
+          && duration > 1s}. It stays quiet under 10 calls in the window, and unless at least 5 of them were over the threshold.'
       data:
       - refId: A
         datasourceUid: mimir
@@ -111,6 +112,7 @@ spec:
           range: false
           expr: histogram_quantile(0.95, sum by (le) (increase(traces_span_metrics_duration_bucket{service_name="magic-mirror", span_kind="SPAN_KIND_SERVER"}[30m])))
             and (sum(increase(traces_span_metrics_duration_count{service_name="magic-mirror", span_kind="SPAN_KIND_SERVER"}[30m])) >= 10)
+            and (sum(increase(traces_span_metrics_duration_count{service_name="magic-mirror", span_kind="SPAN_KIND_SERVER"}[30m])) - sum(increase(traces_span_metrics_duration_bucket{service_name="magic-mirror", span_kind="SPAN_KIND_SERVER", le="1000"}[30m])) >= 5)
       - refId: C
         datasourceUid: __expr__
         relativeTimeRange:

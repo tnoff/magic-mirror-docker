@@ -1,0 +1,24 @@
+# What Flux applies from this repo (see tnoff/docker-apps#2341). The Grafana Operator turns these resources into a
+# folder, a dashboard and five alert rules in the Grafana in the monitoring namespace.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+configurations:
+  - nameref.yaml
+labels:
+  - pairs:
+      tnoff.dev/repo: magic-mirror
+      tnoff.dev/service: magic-mirror
+    includeSelectors: false
+resources:
+  - folder.yaml
+  - dashboard.yaml
+  - alerts/magic-mirror.yaml
+configMapGenerator:
+  - name: magic-mirror-dashboard
+    options:
+      labels:
+        # Without this label the operator does not notice a ConfigMap change.
+        app.kubernetes.io/managed-by: grafana-operator
+    files:
+      - magic-mirror.json=dashboards/magic-mirror.json

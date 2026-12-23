@@ -1,0 +1,76 @@
+# What this service emits, written by hand: MagicMirror is Node, not a pytest project, so the plugin that writes and
+# checks this file in other repos (tnoff/otel-contract) has nothing to run. observability-lint reads it to check every
+# query in observability/ against these names, and the live reconcile (tnoff/docker-apps#2341) compares it with what
+# Tempo, Mimir and Loki actually hold. Update it with any change to a span the image emits.
+#
+# One image, three Deployments (concord, dublin, sanjose), told apart by the resource attribute mirror.site, which the
+# collector keeps as a span-metrics label (mirror_site) and keys its series on (tnoff/docker-apps#2543).
+service: magic-mirror
+source: manual
+spans:
+  # SERVER spans from the HTTP instrumentation on MagicMirror's Express server. The name is "<METHOD> <route>"; the
+  # browser loads the page and its assets every time a mirror's screen is (re)opened.
+  "GET /":
+    kind: server
+    description: The mirror's page.
+  "GET /config":
+    kind: server
+    description: The browser fetching the mirror's config.
+  "GET /css":
+    kind: server
+    description: Stylesheets (the route is the path prefix, not the file).
+  "GET /js":
+    kind: server
+    description: Scripts (the route is the path prefix, not the file).
+  "GET /modules":
+    kind: server
+    description: Module files.
+  "GET /defaultmodules":
+    kind: server
+    description: The default modules' files.
+  "GET /env":
+    kind: server
+    description: The environment the page reads on load.
+  "GET /translations":
+    kind: server
+    description: Translation files.
+  "GET /favicon.svg":
+    kind: server
+    description: The favicon.
+  "GET /node_modules/<package>":
+    kind: server
+    description: A package served from node_modules (one name per package, such as moment, suncalc or weathericons; bounded by what the image installs).
+  "GET":
+    kind: server
+    description: A GET that matched no route, so the instrumentation names it after the method alone (static files, and the socket.io transport are the likely sources). Bounded, never a path.
+  "POST":
+    kind: server
+    description: A POST that matched no route, named after the method alone (the socket.io transport is the likely source). Bounded, never a path.
+  # CLIENT spans: the calls a mirror makes. The sanitizer (files/node/span-sanitizer.js) renames a bare "GET" to
+  # "GET <host>" and strips query strings, so the OpenWeatherMap key never reaches a span.
+  "GET api.openweathermap.org":
+    kind: client
+    description: The weather module's call to OpenWeatherMap.
+  "GET www.bing.com":
+    kind: client
+    description: The wallpaper module's call to Bing.
+  bart.tripupdate:
+    kind: client
+    description: MMM-BartTimes fetching BART real-time trip updates.
+  bart.alerts:
+    kind: client
+    description: MMM-BartTimes fetching BART service alerts.
+  bart.static:
+    kind: client
+    description: MMM-BartTimes fetching BART's static schedule data.
+  # PRODUCER spans: socket.io pushes module updates to the browser (otel-init.js keeps this one instrumentation's
+  # spans, named "send /<module>", about every 30s per open screen).
+  "send /weather":
+    kind: producer
+    description: The server pushing a weather update to the browser.
+  "send /MMM-BartTimes":
+    kind: producer
+    description: The server pushing a BART update to the browser.
+# Nothing ships MagicMirror's stdout to Loki: no logger is declared. (mirror-smoke, the smoke test run from docker-apps,
+# is a separate service with its own logs.)
+logs: {}

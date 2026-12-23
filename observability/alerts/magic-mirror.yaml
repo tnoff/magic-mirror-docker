@@ -38,6 +38,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: magic-mirror
+        __panelId__: "1"
         summary: Magic Mirror spans are failing
         description: 'Fewer than 99% of Magic Mirror''s spans ended without error over the last 30m. Check the Error Spans and Warnings and errors
           panels on its dashboard, or in Tempo: {resource.service.name="magic-mirror" && status=error}. A service that stopped running is its stale
@@ -92,6 +94,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: magic-mirror
+        __panelId__: "7"
         summary: Magic Mirror is slow
         description: 'The p95 duration of Magic Mirror''s requests (SERVER spans) was over 1s for the last 30m (the collector''s duration buckets
           stop at 15s, so this is the slowest it can read). Check the duration panels on its dashboard, then slow spans in Tempo: {resource.service.name="magic-mirror"
@@ -148,6 +152,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: magic-mirror
+        __panelId__: "5"
         summary: Magic Mirror Concord has emitted no spans
         description: 'No span from the magic-mirror concord copy reached the span metrics in the last 30m; it runs continuously. Either it is not
           running, or it runs and its telemetry is not arriving: check the pod''s logs, the collector and its dashboard. The span-success rule cannot
@@ -202,6 +208,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: magic-mirror
+        __panelId__: "5"
         summary: Magic Mirror Dublin has emitted no spans
         description: 'No span from the magic-mirror dublin copy reached the span metrics in the last 30m; it runs continuously. Either it is not running,
           or it runs and its telemetry is not arriving: check the pod''s logs, the collector and its dashboard. The span-success rule cannot see this,
@@ -256,6 +264,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: magic-mirror
+        __panelId__: "5"
         summary: Magic Mirror Sanjose has emitted no spans
         description: 'No span from the magic-mirror sanjose copy reached the span metrics in the last 30m; it runs continuously. Either it is not
           running, or it runs and its telemetry is not arriving: check the pod''s logs, the collector and its dashboard. The span-success rule cannot

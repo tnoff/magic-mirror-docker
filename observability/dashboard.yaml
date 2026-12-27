@@ -4,7 +4,7 @@ metadata:
   name: magic-mirror
 spec:
   uid: magic-mirror
-  folderRef: magic-mirror
+  folderRef: system-magic-mirror
   instanceSelector:
     matchLabels:
       dashboards: grafana

@@ -23,7 +23,7 @@ metadata:
   name: magic-mirror
 spec:
   name: magic-mirror
-  folderRef: magic-mirror
+  folderRef: system-magic-mirror
   interval: 1m
   instanceSelector:
     matchLabels:

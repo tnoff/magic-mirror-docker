@@ -35,6 +35,7 @@ metadata:
   # entity to point at. Absent rather than invented.
 spec:
   type: library
+  system: shared-libraries
   owner: group:default/admin
   lifecycle: production
   dependsOn:

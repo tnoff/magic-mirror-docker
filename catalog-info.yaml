@@ -43,3 +43,21 @@ spec:
     - component:default/github-workflows
   consumesApis:
     - api:default/image-bump
+---
+# Written by hand from the code, not generated, because the server is small and stable;
+# docs/openapi/magic-mirror.yaml and the code it describes change together.
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: magic-mirror-http
+  description: >-
+    What a MagicMirror container serves: the mirror page and its assets, the redacted config,
+    the socket.io transport and a health probe. One contract, provided by the three deployments
+    (dublin, concord and sanjose). No authentication.
+spec:
+  type: openapi
+  owner: group:default/admin
+  lifecycle: production
+  system: magic-mirror
+  definition:
+    $text: ./docs/openapi/magic-mirror.yaml

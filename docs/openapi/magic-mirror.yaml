@@ -1,0 +1,95 @@
+openapi: 3.0.3
+info:
+  title: magic-mirror
+  version: 1.0.0
+  description: |
+    What a MagicMirror container serves, as asked for by a browser on the mirror's own screen and
+    by the smoke test (`smoke/mirror-smoke.js`). docker-apps runs this image three times, one per
+    location (dublin, concord and sanjose), so this one contract is provided by three Components.
+    Written by hand from the smoke test and the image; change them together.
+
+    There is no authentication. `/config/` carries the browser's view of the config: MagicMirror
+    redacts any value whose env var starts with `SECRET_`, and the smoke test fails if one comes
+    through.
+servers:
+  - url: https://tyler-north.com/mirror/{location}
+    description: Public. The ingress strips `/mirror/{location}` before the app sees the request.
+    variables:
+      location:
+        default: dublin
+        enum: [dublin, concord, sanjose]
+  - url: http://{service}.{namespace}.svc.cluster.local:8080
+    description: In-cluster, used by the smoke tests. Pods cannot use the public address.
+    variables:
+      service: {default: mirror-svc}
+      namespace:
+        default: mirror-dublin
+        enum: [mirror-dublin, mirror-concord, mirror-sanjose]
+paths:
+  /health:
+    get:
+      summary: Liveness and readiness probe
+      responses:
+        '200':
+          description: The mirror is up.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string, enum: [ok]}
+  /:
+    get:
+      summary: The mirror page
+      responses:
+        '200':
+          description: The MagicMirror page, which opens the socket.io connection as it loads.
+          content:
+            text/html: {schema: {type: string}}
+  /js/main.js:
+    get:
+      summary: The mirror's main script (one of its assets)
+      description: The page asks for its assets relative to its own path, so a wrong ingress rewrite loads the page and then 404s every asset.
+      responses:
+        '200':
+          description: JavaScript.
+          content:
+            application/javascript: {schema: {type: string}}
+  /css/main.css:
+    get:
+      summary: The mirror's stylesheet (one of its assets)
+      responses:
+        '200':
+          description: CSS.
+          content:
+            text/css: {schema: {type: string}}
+  /config/:
+    get:
+      summary: The mirror's config, as the browser sees it
+      responses:
+        '200':
+          description: The config, with secrets redacted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  basePath: {type: string, example: /mirror/dublin/}
+                  modules:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        module: {type: string, example: clock}
+  /socket.io/:
+    get:
+      summary: The socket.io transport the page uses to talk to the server
+      parameters:
+        - {name: EIO, in: query, required: true, schema: {type: string, enum: ['4']}}
+        - {name: transport, in: query, required: true, schema: {type: string, enum: [polling, websocket]}}
+      responses:
+        '200':
+          description: The polling handshake. The body starts `0{` and holds a `sid`.
+          content:
+            text/plain: {schema: {type: string}}

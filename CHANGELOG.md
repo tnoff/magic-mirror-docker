@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.70] - 2026-12-29
+
+### Changed
+
+- fix(image): install MagicMirror and the OTel packages with --omit=dev, so upstream test tooling (vitest, vite) stays out of the image. Clears the vite CRITICAL; the image drops from 658 to 240 node_modules packages. cross-spawn (production dependency via eslint) is unchanged.
+
 ## [0.2.69] - 2026-12-23
 
 ### Changed

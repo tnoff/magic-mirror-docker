@@ -62,6 +62,9 @@ RUN npm install
 
 # Run final install
 WORKDIR /opt/mirror/MagicMirror
+# --omit=dev on both installs below: upstream's devDependencies are its test
+# toolchain (vitest and vite, among others), which `node serveronly` never loads.
+# Left in, they are image weight and scanner findings (vite CRITICAL, 2026-12-29).
 # OTel instrumentation deps are declared (and Renovate-bumped) in
 # files/node/package.json. COPY it in and install exactly those versions so a
 # bump changes a real, COPY'd build input — invalidating this layer and
@@ -71,9 +74,9 @@ WORKDIR /opt/mirror/MagicMirror
 # --require'd from this WORKDIR.
 COPY --chown=node:node files/node/package.json /opt/mirror/MagicMirror/otel-deps.json
 RUN OTEL_PKGS="$(node -e 'const d=require("./otel-deps.json").dependencies; process.stdout.write(Object.keys(d).map(k=>k+"@"+d[k]).join(" "))')" \
- && npm install --save $OTEL_PKGS \
+ && npm install --save --omit=dev $OTEL_PKGS \
  && rm otel-deps.json
-RUN npm install
+RUN npm install --omit=dev
 
 # Create env directory for mounted config (will be a mount point)
 RUN mkdir -p /opt/mirror/env

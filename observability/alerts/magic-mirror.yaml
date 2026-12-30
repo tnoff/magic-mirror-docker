@@ -3,16 +3,19 @@
 # since tnoff/docker-apps#2543). There were none for them besides the cluster-wide trace error-rate rules and the
 # smoke-test stale alerts, which stay in tnoff/docker-apps (they read kube-state metrics, not the app's own spans).
 #
-# magic-mirror-web-span-success fires when under 99% of the mirrors' spans ended without error over 30 minutes
-# (all three copies together: a failing mirror shows in the Error Spans panel by site). A 5xx or a failed call to
-# OpenWeatherMap or BART is an error; a 404 is a browser asking for a missing file and counts as a success.
+# magic-mirror-<site>-span-success fires when under 99% of one mirror's spans ended without error over 30 minutes. A 5xx
+# or a failed call to OpenWeatherMap or BART is an error; a 404 is a browser asking for a missing file and counts as a
+# success. Each mirror emits at least 18 SERVER spans in any 30 minutes (the smoke probes alone), so one error already
+# fires it, as it did when the three were summed.
 #
-# magic-mirror-web-span-latency fires when the p95 duration of the mirrors' requests is over 1s for 30 minutes. It is
-# about 130ms in practice (0.09% of requests over 1s, none over 5s), and it stays quiet under 10 requests in the window,
-# and unless at least 5 of them were over 1s, so a few slow requests after a deploy do not decide p95.
+# magic-mirror-<site>-span-latency fires when the p95 duration of one mirror's requests is over 1s for 30 minutes. It is
+# about 3-4ms in the collector's buckets in practice, and it stays quiet under 10 requests in the window, and unless at
+# least 5 of them were over 1s, so a few slow requests after a deploy do not decide p95.
 #
-# magic-mirror-<site>-spans-absent fires when one copy has emitted no span for 30 minutes. One rule per site on
-# purpose: with the three together the two healthy copies would hide a dead third. Each mirror emitted at least once
+# magic-mirror-<site>-spans-absent fires when one copy has emitted no span for 30 minutes.
+#
+# One rule per site on purpose, as the spans-absent ones were: with the three together a failing or dead copy hides
+# behind the two healthy ones, and the alert could not say which Component it belongs to. Each mirror emitted at least once
 # every 10 minutes over the last day, and the span metrics expire 30 minutes after the last span, so this fires 30 to
 # 60 minutes after a mirror stops. The success rule cannot see that case.
 #
@@ -29,8 +32,8 @@ spec:
     matchLabels:
       dashboards: grafana
   rules:
-    - uid: magic-mirror-web-span-success
-      title: Magic Mirror Span Success Rate Low
+    - uid: magic-mirror-concord-span-success
+      title: Magic Mirror Concord Span Success Rate Low
       condition: C
       for: 0s
       noDataState: OK
@@ -39,13 +42,13 @@ spec:
         receiver: Discord
       labels:
         system: magic-mirror
-        component: magic-mirror-docker
+        component: mirror-concord
       annotations:
         __dashboardUid__: magic-mirror
         __panelId__: "1"
-        summary: Magic Mirror spans are failing
-        description: 'Fewer than 99% of Magic Mirror''s spans ended without error over the last 30m. Check the Error Spans and Warnings and errors
-          panels on its dashboard, or in Tempo: {resource.service.name="magic-mirror" && status=error}. A service that stopped running is its stale
+        summary: Magic Mirror Concord spans are failing
+        description: 'Fewer than 99% of the concord mirror''s spans ended without error over the last 30m. Check the Error Spans and Warnings and errors
+          panels on its dashboard, or in Tempo: {resource.service.name="magic-mirror" && resource.mirror.site="concord" && status=error}. A service that stopped running is its stale
           or spans-absent alert''s job.'
       data:
       - refId: A
@@ -61,7 +64,7 @@ spec:
           editorMode: code
           instant: true
           range: false
-          expr: sum(increase(traces_span_metrics_calls{service_name="magic-mirror", status_code!="STATUS_CODE_ERROR"}[30m])) / sum(increase(traces_span_metrics_calls{service_name="magic-mirror"}[30m]))
+          expr: sum(increase(traces_span_metrics_calls{service_name="magic-mirror", mirror_site="concord", status_code!="STATUS_CODE_ERROR"}[30m])) / sum(increase(traces_span_metrics_calls{service_name="magic-mirror", mirror_site="concord"}[30m]))
       - refId: C
         datasourceUid: __expr__
         relativeTimeRange:
@@ -88,8 +91,8 @@ spec:
               type: last
               params: []
             type: query
-    - uid: magic-mirror-web-span-latency
-      title: Magic Mirror Latency High
+    - uid: magic-mirror-dublin-span-success
+      title: Magic Mirror Dublin Span Success Rate Low
       condition: C
       for: 0s
       noDataState: OK
@@ -98,14 +101,14 @@ spec:
         receiver: Discord
       labels:
         system: magic-mirror
-        component: magic-mirror-docker
+        component: mirror-dublin
       annotations:
         __dashboardUid__: magic-mirror
-        __panelId__: "7"
-        summary: Magic Mirror is slow
-        description: 'The p95 duration of Magic Mirror''s requests (SERVER spans) was over 1s for the last 30m (the collector''s duration buckets
-          stop at 15s, so this is the slowest it can read). Check the duration panels on its dashboard, then slow spans in Tempo: {resource.service.name="magic-mirror"
-          && duration > 1s}. It stays quiet under 10 calls in the window, and unless at least 5 of them were over the threshold.'
+        __panelId__: "1"
+        summary: Magic Mirror Dublin spans are failing
+        description: 'Fewer than 99% of the dublin mirror''s spans ended without error over the last 30m. Check the Error Spans and Warnings and errors
+          panels on its dashboard, or in Tempo: {resource.service.name="magic-mirror" && resource.mirror.site="dublin" && status=error}. A service that stopped running is its stale
+          or spans-absent alert''s job.'
       data:
       - refId: A
         datasourceUid: mimir
@@ -120,9 +123,249 @@ spec:
           editorMode: code
           instant: true
           range: false
-          expr: histogram_quantile(0.95, sum by (le) (increase(traces_span_metrics_duration_bucket{service_name="magic-mirror", span_kind="SPAN_KIND_SERVER"}[30m])))
-            and (sum(increase(traces_span_metrics_duration_count{service_name="magic-mirror", span_kind="SPAN_KIND_SERVER"}[30m])) >= 10)
-            and (sum(increase(traces_span_metrics_duration_count{service_name="magic-mirror", span_kind="SPAN_KIND_SERVER"}[30m])) - sum(increase(traces_span_metrics_duration_bucket{service_name="magic-mirror", span_kind="SPAN_KIND_SERVER", le="1000"}[30m])) >= 5)
+          expr: sum(increase(traces_span_metrics_calls{service_name="magic-mirror", mirror_site="dublin", status_code!="STATUS_CODE_ERROR"}[30m])) / sum(increase(traces_span_metrics_calls{service_name="magic-mirror", mirror_site="dublin"}[30m]))
+      - refId: C
+        datasourceUid: __expr__
+        relativeTimeRange:
+          from: 0
+          to: 0
+        model:
+          refId: C
+          type: threshold
+          expression: A
+          datasource:
+            type: __expr__
+            uid: __expr__
+          conditions:
+          - evaluator:
+              type: lt
+              params:
+              - 0.99
+            operator:
+              type: and
+            query:
+              params:
+              - C
+            reducer:
+              type: last
+              params: []
+            type: query
+    - uid: magic-mirror-sanjose-span-success
+      title: Magic Mirror Sanjose Span Success Rate Low
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      labels:
+        system: magic-mirror
+        component: mirror-sanjose
+      annotations:
+        __dashboardUid__: magic-mirror
+        __panelId__: "1"
+        summary: Magic Mirror Sanjose spans are failing
+        description: 'Fewer than 99% of the sanjose mirror''s spans ended without error over the last 30m. Check the Error Spans and Warnings and errors
+          panels on its dashboard, or in Tempo: {resource.service.name="magic-mirror" && resource.mirror.site="sanjose" && status=error}. A service that stopped running is its stale
+          or spans-absent alert''s job.'
+      data:
+      - refId: A
+        datasourceUid: mimir
+        relativeTimeRange:
+          from: 1800
+          to: 0
+        model:
+          refId: A
+          datasource:
+            type: prometheus
+            uid: mimir
+          editorMode: code
+          instant: true
+          range: false
+          expr: sum(increase(traces_span_metrics_calls{service_name="magic-mirror", mirror_site="sanjose", status_code!="STATUS_CODE_ERROR"}[30m])) / sum(increase(traces_span_metrics_calls{service_name="magic-mirror", mirror_site="sanjose"}[30m]))
+      - refId: C
+        datasourceUid: __expr__
+        relativeTimeRange:
+          from: 0
+          to: 0
+        model:
+          refId: C
+          type: threshold
+          expression: A
+          datasource:
+            type: __expr__
+            uid: __expr__
+          conditions:
+          - evaluator:
+              type: lt
+              params:
+              - 0.99
+            operator:
+              type: and
+            query:
+              params:
+              - C
+            reducer:
+              type: last
+              params: []
+            type: query
+    - uid: magic-mirror-concord-span-latency
+      title: Magic Mirror Concord Latency High
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      labels:
+        system: magic-mirror
+        component: mirror-concord
+      annotations:
+        __dashboardUid__: magic-mirror
+        __panelId__: "7"
+        summary: Magic Mirror Concord is slow
+        description: 'The p95 duration of the concord mirror''s requests (SERVER spans) was over 1s for the last 30m (the collector''s duration buckets
+          stop at 15s, so this is the slowest it can read). Check the duration panels on its dashboard, then slow spans in Tempo: {resource.service.name="magic-mirror"
+          && resource.mirror.site="concord" && duration > 1s}. It stays quiet under 10 calls in the window, and unless at least 5 of them were over the threshold.'
+      data:
+      - refId: A
+        datasourceUid: mimir
+        relativeTimeRange:
+          from: 1800
+          to: 0
+        model:
+          refId: A
+          datasource:
+            type: prometheus
+            uid: mimir
+          editorMode: code
+          instant: true
+          range: false
+          expr: histogram_quantile(0.95, sum by (le) (increase(traces_span_metrics_duration_bucket{service_name="magic-mirror", mirror_site="concord", span_kind="SPAN_KIND_SERVER"}[30m])))
+            and (sum(increase(traces_span_metrics_duration_count{service_name="magic-mirror", mirror_site="concord", span_kind="SPAN_KIND_SERVER"}[30m])) >= 10)
+            and (sum(increase(traces_span_metrics_duration_count{service_name="magic-mirror", mirror_site="concord", span_kind="SPAN_KIND_SERVER"}[30m])) - sum(increase(traces_span_metrics_duration_bucket{service_name="magic-mirror", mirror_site="concord", span_kind="SPAN_KIND_SERVER", le="1000"}[30m])) >= 5)
+      - refId: C
+        datasourceUid: __expr__
+        relativeTimeRange:
+          from: 0
+          to: 0
+        model:
+          refId: C
+          type: threshold
+          expression: A
+          datasource:
+            type: __expr__
+            uid: __expr__
+          conditions:
+          - evaluator:
+              type: gt
+              params:
+              - 1000
+            operator:
+              type: and
+            query:
+              params:
+              - C
+            reducer:
+              type: last
+              params: []
+            type: query
+    - uid: magic-mirror-dublin-span-latency
+      title: Magic Mirror Dublin Latency High
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      labels:
+        system: magic-mirror
+        component: mirror-dublin
+      annotations:
+        __dashboardUid__: magic-mirror
+        __panelId__: "7"
+        summary: Magic Mirror Dublin is slow
+        description: 'The p95 duration of the dublin mirror''s requests (SERVER spans) was over 1s for the last 30m (the collector''s duration buckets
+          stop at 15s, so this is the slowest it can read). Check the duration panels on its dashboard, then slow spans in Tempo: {resource.service.name="magic-mirror"
+          && resource.mirror.site="dublin" && duration > 1s}. It stays quiet under 10 calls in the window, and unless at least 5 of them were over the threshold.'
+      data:
+      - refId: A
+        datasourceUid: mimir
+        relativeTimeRange:
+          from: 1800
+          to: 0
+        model:
+          refId: A
+          datasource:
+            type: prometheus
+            uid: mimir
+          editorMode: code
+          instant: true
+          range: false
+          expr: histogram_quantile(0.95, sum by (le) (increase(traces_span_metrics_duration_bucket{service_name="magic-mirror", mirror_site="dublin", span_kind="SPAN_KIND_SERVER"}[30m])))
+            and (sum(increase(traces_span_metrics_duration_count{service_name="magic-mirror", mirror_site="dublin", span_kind="SPAN_KIND_SERVER"}[30m])) >= 10)
+            and (sum(increase(traces_span_metrics_duration_count{service_name="magic-mirror", mirror_site="dublin", span_kind="SPAN_KIND_SERVER"}[30m])) - sum(increase(traces_span_metrics_duration_bucket{service_name="magic-mirror", mirror_site="dublin", span_kind="SPAN_KIND_SERVER", le="1000"}[30m])) >= 5)
+      - refId: C
+        datasourceUid: __expr__
+        relativeTimeRange:
+          from: 0
+          to: 0
+        model:
+          refId: C
+          type: threshold
+          expression: A
+          datasource:
+            type: __expr__
+            uid: __expr__
+          conditions:
+          - evaluator:
+              type: gt
+              params:
+              - 1000
+            operator:
+              type: and
+            query:
+              params:
+              - C
+            reducer:
+              type: last
+              params: []
+            type: query
+    - uid: magic-mirror-sanjose-span-latency
+      title: Magic Mirror Sanjose Latency High
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      labels:
+        system: magic-mirror
+        component: mirror-sanjose
+      annotations:
+        __dashboardUid__: magic-mirror
+        __panelId__: "7"
+        summary: Magic Mirror Sanjose is slow
+        description: 'The p95 duration of the sanjose mirror''s requests (SERVER spans) was over 1s for the last 30m (the collector''s duration buckets
+          stop at 15s, so this is the slowest it can read). Check the duration panels on its dashboard, then slow spans in Tempo: {resource.service.name="magic-mirror"
+          && resource.mirror.site="sanjose" && duration > 1s}. It stays quiet under 10 calls in the window, and unless at least 5 of them were over the threshold.'
+      data:
+      - refId: A
+        datasourceUid: mimir
+        relativeTimeRange:
+          from: 1800
+          to: 0
+        model:
+          refId: A
+          datasource:
+            type: prometheus
+            uid: mimir
+          editorMode: code
+          instant: true
+          range: false
+          expr: histogram_quantile(0.95, sum by (le) (increase(traces_span_metrics_duration_bucket{service_name="magic-mirror", mirror_site="sanjose", span_kind="SPAN_KIND_SERVER"}[30m])))
+            and (sum(increase(traces_span_metrics_duration_count{service_name="magic-mirror", mirror_site="sanjose", span_kind="SPAN_KIND_SERVER"}[30m])) >= 10)
+            and (sum(increase(traces_span_metrics_duration_count{service_name="magic-mirror", mirror_site="sanjose", span_kind="SPAN_KIND_SERVER"}[30m])) - sum(increase(traces_span_metrics_duration_bucket{service_name="magic-mirror", mirror_site="sanjose", span_kind="SPAN_KIND_SERVER", le="1000"}[30m])) >= 5)
       - refId: C
         datasourceUid: __expr__
         relativeTimeRange:

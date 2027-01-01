@@ -74,9 +74,19 @@ WORKDIR /opt/mirror/MagicMirror
 # --require'd from this WORKDIR.
 COPY --chown=node:node files/node/package.json /opt/mirror/MagicMirror/otel-deps.json
 RUN OTEL_PKGS="$(node -e 'const d=require("./otel-deps.json").dependencies; process.stdout.write(Object.keys(d).map(k=>k+"@"+d[k]).join(" "))')" \
- && npm install --save --omit=dev $OTEL_PKGS \
+ && npm install --save --omit=dev --omit=optional $OTEL_PKGS \
  && rm otel-deps.json
-RUN npm install --omit=dev
+# --omit=optional: upstream lists electron as an optionalDependency. This image runs
+# `node serveronly` (no Electron window), so it is image weight and a scanner finding
+# (CVE-2026-115570, plus a second copy of undici it pulls in).
+RUN npm install --omit=dev --omit=optional
+# Upstream's package-lock.json pins versions that its own ranges already allow fixes for
+# (cross-spawn 7.0.6 via eslint, body-parser, engine.io, ws; cross-spawn was CRITICAL on
+# 2026-12-31 and upstream master still pinned it). `npm audit fix` moves only the flagged
+# packages to the newest in-range fix, never across a major, so the tree stays what
+# upstream tested. What it cannot fix (domutils, behind html-to-text) is left as is; the
+# `|| true` is for that: audit fix exits non-zero while anything unfixable remains.
+RUN npm audit fix --omit=dev --omit=optional || true
 
 # Create env directory for mounted config (will be a mount point)
 RUN mkdir -p /opt/mirror/env

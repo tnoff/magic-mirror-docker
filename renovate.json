@@ -22,10 +22,19 @@
   ],
   "packageRules": [
     {
-      "description": "Code updates (they bump VERSION and release) go on the dev- prefix. custom.regex is scoped to the Dockerfile: the shared preset's workflow-pin manager is also custom.regex, and without the file match it dragged the whole ci tooling group onto dev-, so a CI-only update bumped VERSION.",
+      "description": "npm updates (they bump VERSION and release) go on the dev- prefix. custom.regex is scoped to the Dockerfile: the shared preset's workflow-pin manager is also custom.regex, and without the file match it dragged the whole ci tooling group onto dev-, so a CI-only update bumped VERSION.",
       "matchManagers": [
-        "npm",
+        "npm"
+      ],
+      "additionalBranchPrefix": "dev-"
+    },
+    {
+      "description": "Only a major Dockerfile update releases. Pins, digest refreshes and patch or minor tags never bump VERSION (the shared preset's test- prefix).",
+      "matchManagers": [
         "dockerfile"
+      ],
+      "matchUpdateTypes": [
+        "major"
       ],
       "additionalBranchPrefix": "dev-"
     },

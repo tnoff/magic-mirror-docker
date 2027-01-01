@@ -1,0 +1,1 @@
+fix(image): install MagicMirror without optional dependencies (electron) and run `npm audit fix` on the production tree. Clears the cross-spawn CRITICAL and 2 HIGH, plus the electron, undici, ws, engine.io and body-parser findings; domutils (behind html-to-text, breaking-change fix only) remains.

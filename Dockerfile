@@ -4,7 +4,7 @@
 # gettext, installed below. Measured on amd64: 2.13 GB -> 1.18 GB, a 45% cut,
 # with the image verified at parity -- same node v25.9.0, envsubst present,
 # identical 658 node_modules packages, both source patches applied.
-FROM node:26-bookworm-slim
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 
 # Setup basics
 # Update to latest for security fixes

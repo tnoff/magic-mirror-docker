@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.72] - 2027-01-01
+
+### Changed
+
+- fix(image): install MagicMirror without optional dependencies (electron) and run `npm audit fix` on the production tree. Clears the cross-spawn CRITICAL and 2 HIGH, plus the electron, undici, ws, engine.io and body-parser findings; domutils (behind html-to-text, breaking-change fix only) remains.
+
 ## [0.2.71] - 2026-12-30
 
 ### Changed

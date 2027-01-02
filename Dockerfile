@@ -64,6 +64,10 @@ WORKDIR /opt/mirror/MagicMirror/modules/MMM-BartTimes
 # (~18MB), which nothing at runtime imports — the SDK the module's spans
 # actually report through is the one installed below from files/node.
 RUN npm install --omit=dev
+# markdown-it 14.3.2 (CVE-2026-111758) sits under jsdoc, a tooling dependency of
+# gtfs-realtime-bindings; the fix is an in-range patch bump. Same reasoning as the main
+# tree below: audit fix never crosses a major, and || true covers anything unfixable.
+RUN npm audit fix --omit=dev || true
 WORKDIR /opt/mirror/MagicMirror/modules/MMM-Wallpaper
 RUN npm install
 

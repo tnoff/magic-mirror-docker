@@ -14,7 +14,7 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 
 # renovate: datasource=git-refs depName=MagicMirror packageName=https://github.com/MagicMirrorOrg/MagicMirror currentValue=master
-ARG MAGICMIRROR_REF=f138f5b690ceab6450f55c852ac81d268363f563
+ARG MAGICMIRROR_REF=91d1d4b1102e70c7e3d0051496a1bf480df41452
 # MMM-BartTimes flipped to GitHub-canonical; the GitLab copy is frozen at this
 # very SHA, so a git-refs datasource pointed there would report "up to date"
 # forever and this pin would silently stop moving. Same archive byte-for-byte
@@ -32,6 +32,7 @@ RUN tar -xzf /tmp/magicmirror.tgz -C /opt/mirror/MagicMirror --strip-components=
 RUN chown -R node:node /opt/mirror
 COPY files/node/otel-init.js /opt/mirror/MagicMirror/
 COPY files/node/span-sanitizer.js /opt/mirror/MagicMirror/
+COPY files/node/otel-register.mjs /opt/mirror/MagicMirror/
 COPY files/startup.sh /opt/mirror
 RUN chmod +x /opt/mirror/startup.sh
 
@@ -47,8 +48,14 @@ RUN tar -xzf /tmp/wallpaper.tgz -C /opt/mirror/MagicMirror/modules/MMM-Wallpaper
  && rm /tmp/wallpaper.tgz
 
 # Add in instrumentation files
-RUN sed -i.bak 's|"server": "node ./serveronly"|"server": "node --require ./otel-init.js serveronly"|' /opt/mirror/MagicMirror/package.json
-RUN sed -i '/app\.get("\/env".*getEnvVars/a\    app.get("/health", (req, res) => res.json({ status: "ok" }));' /opt/mirror/MagicMirror/js/server.js
+# sed exits 0 when its pattern matches nothing, so each patch is followed by a grep that fails the build if it did
+# not land. Without that, an upstream rename silently drops the patch: MagicMirror moved to ES modules
+# (js/server.js became js/server.mjs, the server script became `node ./serveronly/index.mjs`) and the OTel preload
+# would have vanished from a green build.
+RUN sed -i.bak 's|"server": "node ./serveronly/index.mjs"|"server": "node --disable-warning=DEP0205 --require ./otel-init.js --import ./otel-register.mjs ./serveronly/index.mjs"|' /opt/mirror/MagicMirror/package.json \
+ && grep -q -- '--require ./otel-init.js' /opt/mirror/MagicMirror/package.json
+RUN sed -i '/app\.get("\/env".*getEnvVars/a\    app.get("/health", (req, res) => res.json({ status: "ok" }));' /opt/mirror/MagicMirror/js/server.mjs \
+ && grep -q 'app.get("/health"' /opt/mirror/MagicMirror/js/server.mjs
 # Strip MagicMirror's postinstall (it shells out to `git clean`, which has nothing to do without a .git dir)
 RUN node -e 'const fs=require("fs"),p="/opt/mirror/MagicMirror/package.json",j=JSON.parse(fs.readFileSync(p));delete j.scripts.postinstall;fs.writeFileSync(p,JSON.stringify(j,null,2));'
 # Run install on custom modules

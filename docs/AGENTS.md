@@ -33,20 +33,23 @@ Container runs as `node` (UID 1000, GID 1000).
 The Dockerfile rewrites MagicMirror in place after the upstream tarball
 is extracted:
 
-1. **OTel preload** — `sed -i 's|node ./serveronly|node --require ./otel-init.js serveronly|'`
-   on `package.json`'s `server` script. This is how the OTel SDK gets
-   loaded before any MagicMirror code runs.
+1. **OTel preload** — `sed` rewrites `package.json`'s `server` script
+   (`node ./serveronly/index.mjs`) to add `--require ./otel-init.js` and
+   `--import ./otel-register.mjs`. This is how the OTel SDK gets loaded
+   before any MagicMirror code runs, and the import hook is what makes the
+   SDK see MagicMirror's ES modules.
 2. **`/health` endpoint** — `sed` inserts an Express route after the
-   `/env` handler in `js/server.js`, returning `{"status":"ok"}`. The
+   `/env` handler in `js/server.mjs`, returning `{"status":"ok"}`. The
    `HEALTHCHECK` in the Dockerfile depends on this — don't remove it.
 3. **Drop the upstream `postinstall`** — a Node one-liner deletes
    `scripts.postinstall` from `package.json`. Upstream's postinstall
    shells out to `git clean`, which fails inside the image (no `.git`).
 
 If you bump `MAGICMIRROR_REF` and either patch stops matching, the build
-fails loudly — `sed` exits 0 even when no replacement happens, so check
-the diff if `--require ./otel-init.js` doesn't appear in the final
-image.
+fails: each `sed` is followed by a `grep -q` that checks it landed (`sed`
+itself exits 0 when nothing matches, which once let an upstream rename drop
+the OTel preload from a green build). The 2027-01 ES-module conversion
+renamed `js/server.js` to `.mjs` and changed the `server` script.
 
 ### Span sanitizer (`files/node/span-sanitizer.js`)
 

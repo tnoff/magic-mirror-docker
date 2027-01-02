@@ -20,7 +20,7 @@ ARG MAGICMIRROR_REF=91d1d4b1102e70c7e3d0051496a1bf480df41452
 # forever and this pin would silently stop moving. Same archive byte-for-byte
 # (74538 bytes, 25 entries) -- verified 2026-08-27.
 # renovate: datasource=git-refs depName=MMM-BartTimes packageName=https://github.com/tnoff/MMM-BartTimes currentValue=main
-ARG MMM_BARTTIMES_REF=de25948aee3760114b187ea0fa1200f45044e328
+ARG MMM_BARTTIMES_REF=57b60ddd1e5e5f841b9475571ef4133461d210f2
 # renovate: datasource=git-refs depName=MMM-Wallpaper packageName=https://github.com/kolbyjack/MMM-Wallpaper currentValue=master
 ARG MMM_WALLPAPER_REF=1b8c182e7216db8f68371f1e931648277f0aa6a8
 

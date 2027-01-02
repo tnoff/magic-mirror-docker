@@ -102,7 +102,10 @@ poll.
 ## Modifying OpenTelemetry instrumentation
 
 `files/node/otel-init.js` is preloaded via Node's `--require` flag (the
-Dockerfile patches `package.json` to add it). The OTLP *exporter* is
+Dockerfile patches `package.json` to add it). MagicMirror is ES modules, so
+`files/node/otel-register.mjs` is also loaded with `--import`: it registers
+import-in-the-middle's hook, without which only bare, unrouted `GET` spans
+come out (the SDK patches `require()`d modules only). The OTLP *exporter* is
 configured entirely via standard OTEL env vars
 (`OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`, …) — nothing to
 edit in the image for that.

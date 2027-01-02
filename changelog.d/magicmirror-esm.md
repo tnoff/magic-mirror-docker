@@ -1,0 +1,1 @@
+Track MagicMirror after its ES-module conversion: patch `js/server.mjs` and the new `server` script, load the OpenTelemetry import hook (`--import`) so spans still come out, and fail the build if either patch does not match.
